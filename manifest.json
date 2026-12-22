@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Web Kit",
+  "version": "1.0.0",
+  "description": "Gemini 网页端模块化增强工具箱（含 MCP Route Proxy 实例选择器等）。",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Gemini Web Kit",
+    "default_popup": "popup/popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "core/hook-pipeline.js",
+        "features/mcp/hook-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "css": [
+        "core/toast.css",
+        "features/mcp/ui.css"
+      ],
+      "js": [
+        "core/ui-utils.js",
+        "features/mcp/ui.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

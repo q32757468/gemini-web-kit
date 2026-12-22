@@ -1,0 +1,22 @@
+#gwk-toast {
+  position: fixed;
+  top: 18px;
+  right: 20px;
+  z-index: 9999;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-family: "Google Sans Text", Roboto, -apple-system, sans-serif;
+  font-size: 13px;
+  background: #202124;
+  color: #f8f9fa;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+
+#gwk-toast[data-show="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}

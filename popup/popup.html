@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini Web Kit</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="title-wrap">
+        <h1>Gemini Web Kit</h1>
+        <span class="subtitle">Gemini 网页端模块化增强工具箱</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <div class="card-title">MCP Route Proxy 实例选择</div>
+          <div class="card-desc">新建对话首条消息自动注入所选 MCP ID</div>
+        </div>
+        <label class="switch" title="启用/禁用 MCP 功能">
+          <input type="checkbox" id="mcpEnabled" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="targets-bar">
+        <div id="targetsList" class="targets-list">正在检测…</div>
+        <button type="button" id="refreshBtn" class="ghost-btn">刷新</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="apiUrl">Targets 接口地址</label>
+          <input type="text" id="apiUrl" placeholder="http://127.0.0.1:16002/api/targets" />
+        </div>
+
+        <div class="field">
+          <label for="position">注入位置</label>
+          <select id="position">
+            <option value="prefix">消息开头（推荐）</option>
+            <option value="suffix">消息末尾</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="promptTemplate">提示词模板（使用 <code>{{id}}</code> 代表选中实例）</label>
+          <textarea id="promptTemplate" rows="3"></textarea>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="debug" />
+          <span>在页面控制台输出调试日志</span>
+        </label>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <button type="button" id="resetBtn" class="ghost-btn">恢复默认</button>
+      <div class="footer-right">
+        <span id="saveStatus" class="save-status"></span>
+        <button type="button" id="saveBtn" class="primary-btn">保存设置</button>
+      </div>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
