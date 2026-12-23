@@ -8,9 +8,11 @@
 }
 
 #gwk-mcp-root {
-  position: fixed;
+  position: absolute;
   z-index: 25;
   display: none;
+  right: 4px;
+  top: calc(100% + var(--gwk-offset-top, 14px));
   user-select: none;
   font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --gwk-bg: rgba(0, 0, 0, 0.045);
@@ -30,6 +32,12 @@
   --gwk-dot-ok: #1e8e3e;
   --gwk-dot-err: #d93025;
   --gwk-dot-idle: #9aa0a6;
+}
+
+#gwk-mcp-root[data-layout="below-tabs"] {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 #gwk-mcp-root[data-theme="dark"] {

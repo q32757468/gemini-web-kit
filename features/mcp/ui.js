@@ -105,10 +105,22 @@
     }
   }
 
+  function findComposerForm() {
+    return document.querySelector('form:has([role="textbox"])') || document.querySelector('form');
+  }
+
   // ==================== 构建与渲染胶囊 UI ====================
-  function ensureUiMounted() {
-    if (!document.body) return;
-    if (uiRoot && document.body.contains(uiRoot)) return;
+  function ensureUiMounted(container) {
+    const targetParent = container || document.body;
+    if (!targetParent) return;
+    if (uiRoot && uiRoot.parentElement === targetParent) return;
+
+    if (uiRoot) {
+      lastPosKey = '';
+      targetParent.appendChild(uiRoot);
+      renderUiState(true);
+      return;
+    }
 
     lastRenderKey = '';
     lastPosKey = '';
@@ -141,7 +153,7 @@
 
     root.appendChild(trigger);
     root.appendChild(menu);
-    document.body.appendChild(root);
+    targetParent.appendChild(root);
 
     uiRoot = root;
     uiTrigger = trigger;
@@ -333,11 +345,17 @@
 
   function positionUi() {
     if (!uiRoot || !uiMenu) return;
-    const form = document.querySelector('form');
+    const form = findComposerForm();
     if (!form) {
       if (uiRoot.style.display !== 'none') uiRoot.style.display = 'none';
       lastPosKey = 'none';
       return;
+    }
+
+    const mountParent = form.parentElement || document.body;
+    if (uiRoot.parentElement !== mountParent) {
+      mountParent.appendChild(uiRoot);
+      lastPosKey = '';
     }
 
     const formRect = form.getBoundingClientRect();
@@ -353,42 +371,31 @@
     const rootWidth = uiTrigger ? uiTrigger.getBoundingClientRect().width : 90;
     const chipHeight = 36;
 
-    const region = form.closest('[role="region"]');
+    const region = form.closest('[data-chat-container], [role="region"]');
     const tablist = region ? region.querySelector('[role="tablist"]') : null;
     const tabRect = tablist ? tablist.getBoundingClientRect() : null;
 
-    let topY;
-    let leftX;
+    let layout = 'inline';
+    let offsetTop = 14;
     let menuAlign = 'right';
 
     if (tabRect && tabRect.width > 0 && tabRect.bottom >= formRect.bottom) {
       const candidateLeft = formRect.right - rootWidth - 4;
-      if (candidateLeft >= tabRect.right + 14) {
-        leftX = candidateLeft;
-        topY = tabRect.top + (tabRect.height - chipHeight) / 2;
-      } else {
-        leftX = formRect.left + (formRect.width - rootWidth) / 2;
-        topY = tabRect.bottom + 12;
+      if (candidateLeft < tabRect.right + 14) {
+        layout = 'below-tabs';
+        offsetTop = Math.round(tabRect.bottom - formRect.bottom + 12);
         menuAlign = 'center';
       }
-    } else {
-      leftX = formRect.right - rootWidth - 4;
-      topY = formRect.bottom + 12;
     }
 
-    if (topY + chipHeight > window.innerHeight - 10) {
-      topY = Math.max(12, formRect.top - chipHeight - 10);
-    }
-
-    const leftPx = Math.round(leftX);
-    const topPx = Math.round(topY);
-    const placement = window.innerHeight - (topPx + chipHeight) < 220 ? 'top' : 'bottom';
-    const posKey = `inline-block|${leftPx}|${topPx}|${placement}|${menuAlign}`;
+    const approxBottom = formRect.bottom + offsetTop + chipHeight;
+    const placement = window.innerHeight - approxBottom < 220 ? 'top' : 'bottom';
+    const posKey = `inline-block|${layout}|${offsetTop}|${placement}|${menuAlign}`;
     if (posKey === lastPosKey) return;
     lastPosKey = posKey;
 
-    uiRoot.style.left = `${leftPx}px`;
-    uiRoot.style.top = `${topPx}px`;
+    uiRoot.setAttribute('data-layout', layout);
+    uiRoot.style.setProperty('--gwk-offset-top', `${offsetTop}px`);
     uiMenu.setAttribute('data-placement', placement);
     uiMenu.setAttribute('data-align', menuAlign);
   }
@@ -429,7 +436,8 @@
       return;
     }
 
-    ensureUiMounted();
+    const form = findComposerForm();
+    ensureUiMounted(form ? form.parentElement : document.body);
     renderUiState();
     positionUi();
   }
