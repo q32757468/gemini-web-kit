@@ -13,11 +13,13 @@ gemini-web-kit/
 │   ├── ui-utils.js               # ISOLATED 世界：SVG/主题/新对话判定/Toast 基础工具
 │   └── toast.css                 # 全局 Toast 样式
 ├── features/
-│   └── mcp/
-│       ├── background.js         # 代理请求本地 Mcp Route Proxy targets 接口
-│       ├── hook-main.js          # 注册到 XHR 管线，首条消息一次性注入 MCP ID
-│       ├── ui.js                 # 新建对话胶囊选择器 UI 与状态管理
-│       └── ui.css                # 胶囊与菜单样式
+│   ├── mcp/
+│   │   ├── background.js         # 代理请求本地 Mcp Route Proxy targets 接口
+│   │   ├── hook-main.js          # 注册到 XHR 管线，首条消息一次性注入 MCP ID
+│   │   ├── ui.js                 # 新建对话胶囊选择器 UI 与状态管理
+│   │   └── ui.css                # 胶囊与菜单样式
+│   └── auto-approve/
+│       └── content.js            # 监听工具授权确认卡片，自动点击“始终允许”
 └── popup/
     ├── popup.html / .css / .js   # 扩展弹窗设置面板
 ```

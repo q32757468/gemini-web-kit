@@ -10,11 +10,19 @@ const DEFAULT_MCP_CONFIG = {
   debug: false,
 };
 
+const DEFAULT_AUTO_APPROVE_CONFIG = {
+  enabled: true,
+  showToast: true,
+  debug: false,
+};
+
 const elEnabled = document.getElementById('mcpEnabled');
 const elApiUrl = document.getElementById('apiUrl');
 const elPosition = document.getElementById('position');
 const elTemplate = document.getElementById('promptTemplate');
 const elDebug = document.getElementById('debug');
+const elAutoApproveEnabled = document.getElementById('autoApproveEnabled');
+const elAutoApproveShowToast = document.getElementById('autoApproveShowToast');
 const elTargetsList = document.getElementById('targetsList');
 const elRefreshBtn = document.getElementById('refreshBtn');
 const elSaveBtn = document.getElementById('saveBtn');
@@ -86,15 +94,24 @@ function refreshTargets(apiUrl) {
 }
 
 function loadSettings() {
-  chrome.storage.local.get({ mcp: DEFAULT_MCP_CONFIG }, (stored) => {
-    const cfg = { ...DEFAULT_MCP_CONFIG, ...(stored.mcp || {}) };
-    elEnabled.checked = Boolean(cfg.enabled);
-    elApiUrl.value = cfg.apiUrl || DEFAULT_MCP_CONFIG.apiUrl;
-    elPosition.value = cfg.position === 'suffix' ? 'suffix' : 'prefix';
-    elTemplate.value = cfg.promptTemplate || DEFAULT_MCP_CONFIG.promptTemplate;
-    elDebug.checked = Boolean(cfg.debug);
-    refreshTargets(elApiUrl.value);
-  });
+  chrome.storage.local.get(
+    { mcp: DEFAULT_MCP_CONFIG, autoApprove: DEFAULT_AUTO_APPROVE_CONFIG },
+    (stored) => {
+      const cfg = { ...DEFAULT_MCP_CONFIG, ...(stored.mcp || {}) };
+      const autoCfg = { ...DEFAULT_AUTO_APPROVE_CONFIG, ...(stored.autoApprove || {}) };
+
+      elEnabled.checked = Boolean(cfg.enabled);
+      elApiUrl.value = cfg.apiUrl || DEFAULT_MCP_CONFIG.apiUrl;
+      elPosition.value = cfg.position === 'suffix' ? 'suffix' : 'prefix';
+      elTemplate.value = cfg.promptTemplate || DEFAULT_MCP_CONFIG.promptTemplate;
+      elDebug.checked = Boolean(cfg.debug);
+
+      elAutoApproveEnabled.checked = Boolean(autoCfg.enabled);
+      elAutoApproveShowToast.checked = Boolean(autoCfg.showToast);
+
+      refreshTargets(elApiUrl.value);
+    }
+  );
 }
 
 function saveSettings() {
@@ -106,20 +123,30 @@ function saveSettings() {
     promptTemplate: elTemplate.value.trim() || DEFAULT_MCP_CONFIG.promptTemplate,
     debug: elDebug.checked,
   };
-  chrome.storage.local.set({ mcp: nextMcp }, () => {
+  const nextAutoApprove = {
+    enabled: elAutoApproveEnabled.checked,
+    showToast: elAutoApproveShowToast.checked,
+    debug: elDebug.checked,
+  };
+  chrome.storage.local.set({ mcp: nextMcp, autoApprove: nextAutoApprove }, () => {
     setStatus('已保存');
     refreshTargets(nextMcp.apiUrl);
   });
 }
 
 elEnabled.addEventListener('change', saveSettings);
+elAutoApproveEnabled.addEventListener('change', saveSettings);
+elAutoApproveShowToast.addEventListener('change', saveSettings);
 elSaveBtn.addEventListener('click', saveSettings);
 elRefreshBtn.addEventListener('click', () => refreshTargets());
 elResetBtn.addEventListener('click', () => {
-  chrome.storage.local.set({ mcp: DEFAULT_MCP_CONFIG }, () => {
-    loadSettings();
-    setStatus('已恢复默认');
-  });
+  chrome.storage.local.set(
+    { mcp: DEFAULT_MCP_CONFIG, autoApprove: DEFAULT_AUTO_APPROVE_CONFIG },
+    () => {
+      loadSettings();
+      setStatus('已恢复默认');
+    }
+  );
 });
 
 loadSettings();
