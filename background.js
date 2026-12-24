@@ -1,3 +1,4 @@
+import './core/defaults.js';
 import { handleMcpMessage } from './features/mcp/background.js';
 
 const handlers = [handleMcpMessage];

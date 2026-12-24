@@ -124,6 +124,67 @@
       </div>
     </section>
 
+    <section class="card" data-expanded="false">
+      <div class="section-header">
+        <button
+          type="button"
+          class="card-toggle"
+          aria-expanded="false"
+          aria-controls="autoContinueCardBody"
+        >
+          <svg
+            class="card-chevron"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 18l6-6-6-6" />
+          </svg>
+          <div class="card-heading">
+            <div class="card-title">工具上限自动继续</div>
+            <div class="card-desc">首条消息注入规则，检测到上限 JSON 时自动发送继续</div>
+          </div>
+        </button>
+        <label class="switch" title="启用/禁用工具上限自动继续">
+          <input type="checkbox" id="autoContinueEnabled" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="card-body" id="autoContinueCardBody" hidden>
+        <div class="form-grid">
+          <div class="field">
+            <label for="autoContinuePosition">注入位置</label>
+            <select id="autoContinuePosition">
+              <option value="suffix">消息末尾</option>
+              <option value="prefix">消息开头</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="autoContinueText">自动发送内容</label>
+            <input type="text" id="autoContinueText" placeholder="继续" />
+          </div>
+
+          <div class="field">
+            <label for="autoContinuePrompt">首条消息注入提示词</label>
+            <textarea id="autoContinuePrompt" rows="5"></textarea>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="autoContinueShowToast" />
+            <span>自动继续后在页面显示提示</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
     <footer class="footer">
       <button type="button" id="resetBtn" class="ghost-btn">恢复默认</button>
       <div class="footer-right">
@@ -132,6 +193,7 @@
       </div>
     </footer>
   </div>
+  <script src="../core/defaults.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

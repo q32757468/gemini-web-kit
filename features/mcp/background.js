@@ -1,4 +1,6 @@
-const DEFAULT_API_URL = 'http://127.0.0.1:16002/api/targets';
+import '../../core/defaults.js';
+
+const DEFAULT_API_URL = globalThis.__gwkDefaults.mcp.apiUrl;
 const FETCH_TIMEOUT_MS = 3000;
 
 async function fetchTargets(apiUrl) {

@@ -2,33 +2,26 @@
   'use strict';
 
   const ui = window.__gwkUi;
-  if (!ui) return;
+  const defaults = globalThis.__gwkDefaults;
+  if (!ui || !defaults) return;
 
-  const DEFAULT_MCP_CONFIG = {
-    enabled: true,
-    apiUrl: 'http://127.0.0.1:16002/api/targets',
-    position: 'suffix',
-    separator: '\n\n',
-    promptTemplate:
-      '【@Mcp Route Proxy 当前mcp id 为 "{{id}}"，后续需要使用mcp工具时使用这个id】',
-    debug: false,
-  };
+  const DEFAULT_MCP_CONFIG = defaults.mcp;
 
   let config = { ...DEFAULT_MCP_CONFIG };
+  let configLoaded = false;
   let availableTargets = []; // [{ id: string, connected: boolean }]
   let selectedId = '';
   let fetchStatus = 'idle'; // 'idle' | 'loading' | 'ok' | 'error'
   let menuOpen = false;
   let wasOnNewChat = false;
 
-  let lastSubmitOnNewChatAt = 0;
   let lastInjectedAt = 0;
   let missCheckTimer = 0;
 
   let uiRoot = null;
   let uiTrigger = null;
   let uiMenu = null;
-  let layoutRaf = 0;
+  let pageWatcher = null;
   let lastRenderKey = '';
   let lastPosKey = '';
 
@@ -103,10 +96,6 @@
       log('发送消息到 background 失败:', e);
       renderUiState();
     }
-  }
-
-  function findComposerForm() {
-    return document.querySelector('form:has([role="textbox"])') || document.querySelector('form');
   }
 
   // ==================== 构建与渲染胶囊 UI ====================
@@ -345,7 +334,7 @@
 
   function positionUi() {
     if (!uiRoot || !uiMenu) return;
-    const form = findComposerForm();
+    const form = ui.findComposerForm();
     if (!form) {
       if (uiRoot.style.display !== 'none') uiRoot.style.display = 'none';
       lastPosKey = 'none';
@@ -411,12 +400,12 @@
     } else if (!onNewChat && wasOnNewChat) {
       menuOpen = false;
       if (selectedId) {
-        const recentlySubmitted = Date.now() - lastSubmitOnNewChatAt < 4000;
+        const submitTs = ui.getLastNewChatSubmitAt();
+        const recentlySubmitted = Date.now() - submitTs < 4000;
         if (!recentlySubmitted) {
           selectedId = '';
           window.dispatchEvent(new CustomEvent('gwk:mcp:clear-unused'));
         } else {
-          const submitTs = lastSubmitOnNewChatAt;
           clearTimeout(missCheckTimer);
           missCheckTimer = setTimeout(() => {
             if (lastInjectedAt < submitTs) {
@@ -436,24 +425,42 @@
       return;
     }
 
-    const form = findComposerForm();
+    const form = ui.findComposerForm();
     ensureUiMounted(form ? form.parentElement : document.body);
     renderUiState();
     positionUi();
   }
 
   function scheduleUiSync() {
-    if (layoutRaf) return;
-    layoutRaf = requestAnimationFrame(() => {
-      layoutRaf = 0;
+    if (pageWatcher) {
+      pageWatcher.trigger();
+    } else {
       updateUiVisibility();
-    });
+    }
   }
 
   // ==================== 初始化与事件监听 ====================
   function loadConfigAndStart() {
-    chrome.storage.local.get({ mcp: DEFAULT_MCP_CONFIG }, (stored) => {
+    pageWatcher = ui.watchPage(
+      (reason) => {
+        if (reason === 'visibility' && isActiveNewChatPage()) {
+          fetchTargets();
+        }
+        updateUiVisibility();
+      },
+      {
+        mode: 'raf',
+        onRoute: true,
+        onVisibility: true,
+        onResize: true,
+        attributeFilter: ['style', 'class', 'aria-expanded'],
+        isEnabled: () => configLoaded,
+      }
+    );
+
+    chrome.storage.local.get(['mcp'], (stored) => {
       config = { ...DEFAULT_MCP_CONFIG, ...(stored.mcp || {}) };
+      configLoaded = true;
       syncConfigToMain();
       scheduleUiSync();
     });
@@ -462,6 +469,7 @@
       if (areaName !== 'local' || !changes.mcp) return;
       const prevApi = config.apiUrl;
       config = { ...DEFAULT_MCP_CONFIG, ...(changes.mcp.newValue || {}) };
+      configLoaded = true;
       syncConfigToMain();
       if (config.apiUrl !== prevApi && isActiveNewChatPage()) {
         fetchTargets();
@@ -473,34 +481,9 @@
       lastInjectedAt = Date.now();
     });
 
-    window.addEventListener('gwk:route-change', scheduleUiSync);
-    window.addEventListener('popstate', scheduleUiSync);
-    window.addEventListener('resize', scheduleUiSync);
-
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && isActiveNewChatPage()) {
-        fetchTargets();
-        scheduleUiSync();
-      }
-    });
-
     document.addEventListener(
       'keydown',
       (e) => {
-        if (
-          e.key === 'Enter' &&
-          !e.shiftKey &&
-          !e.isComposing &&
-          ui.isNewChatUrl() &&
-          e.target &&
-          e.target.closest &&
-          e.target.closest('[role="textbox"]')
-        ) {
-          lastSubmitOnNewChatAt = Date.now();
-          window.dispatchEvent(
-            new CustomEvent('gwk:mcp:mark-submit', { detail: { ts: lastSubmitOnNewChatAt } })
-          );
-        }
         if (e.key === 'Escape' && menuOpen) {
           menuOpen = false;
           renderUiState();
@@ -512,12 +495,6 @@
     document.addEventListener(
       'click',
       (e) => {
-        if (ui.isNewChatUrl() && e.target && e.target.closest && e.target.closest('form button')) {
-          lastSubmitOnNewChatAt = Date.now();
-          window.dispatchEvent(
-            new CustomEvent('gwk:mcp:mark-submit', { detail: { ts: lastSubmitOnNewChatAt } })
-          );
-        }
         if (menuOpen && uiRoot && !uiRoot.contains(e.target)) {
           menuOpen = false;
           renderUiState();
@@ -525,25 +502,6 @@
       },
       true
     );
-
-    const observer = new MutationObserver((mutations) => {
-      const toast = document.getElementById('gwk-toast');
-      const hasExternal = mutations.some((m) => {
-        const t = m.target;
-        if (!t) return false;
-        if (uiRoot && (t === uiRoot || uiRoot.contains(t))) return false;
-        if (toast && (t === toast || toast.contains(t))) return false;
-        return true;
-      });
-      if (hasExternal) scheduleUiSync();
-    });
-
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['style', 'class', 'aria-expanded'],
-    });
   }
 
   loadConfigAndStart();

@@ -2,14 +2,11 @@
   'use strict';
 
   const ui = window.__gwkUi;
-  if (!ui || window.__gwkAutoApproveInstalled) return;
+  const defaults = globalThis.__gwkDefaults;
+  if (!ui || !defaults || window.__gwkAutoApproveInstalled) return;
   window.__gwkAutoApproveInstalled = true;
 
-  const DEFAULT_AUTO_APPROVE_CONFIG = {
-    enabled: true,
-    showToast: true,
-    debug: false,
-  };
+  const DEFAULT_AUTO_APPROVE_CONFIG = defaults.autoApprove;
 
   const CARD_SELECTOR = '[data-test-id="confirmation-action-card"]';
   const BUTTONS_ROW_SELECTOR = '[data-test-id="confirmation-buttons-row"]';
@@ -32,7 +29,8 @@
   const MAX_ATTEMPTS = 3;
 
   let config = { ...DEFAULT_AUTO_APPROVE_CONFIG };
-  let scanTimer = 0;
+  let configLoaded = false;
+  let pageWatcher = null;
 
   // 记录每个按钮元素的点击状态，避免重复点击或死循环
   const buttonState = new WeakMap();
@@ -49,25 +47,6 @@
   function isAlwaysAllowButton(el) {
     if (!el) return false;
     return ALWAYS_ALLOW_LABELS.has(normalizeText(el.textContent));
-  }
-
-  function isClickable(el) {
-    if (!el || !el.isConnected) return false;
-    if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
-    try {
-      const style = getComputedStyle(el);
-      if (
-        style.display === 'none' ||
-        style.visibility === 'hidden' ||
-        style.pointerEvents === 'none'
-      ) {
-        return false;
-      }
-      const rect = el.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    } catch (_) {
-      return false;
-    }
   }
 
   function findAlwaysAllowButton(card) {
@@ -101,9 +80,8 @@
   }
 
   function cancelAllPending() {
-    if (scanTimer) {
-      clearTimeout(scanTimer);
-      scanTimer = 0;
+    if (pageWatcher) {
+      pageWatcher.cancel();
     }
     for (const timer of pendingTimers) {
       clearTimeout(timer);
@@ -132,7 +110,7 @@
       state.pending = false;
 
       if (!config.enabled) return;
-      if (!card.isConnected || !isClickable(btn) || !isAlwaysAllowButton(btn)) return;
+      if (!card.isConnected || !ui.isClickable(btn) || !isAlwaysAllowButton(btn)) return;
 
       const toolName = extractToolName(card);
       state.attempts += 1;
@@ -150,7 +128,7 @@
       if (state.attempts < MAX_ATTEMPTS) {
         const recheckTimer = setTimeout(() => {
           pendingTimers.delete(recheckTimer);
-          if (config.enabled && card.isConnected && isClickable(btn)) {
+          if (config.enabled && card.isConnected && ui.isClickable(btn)) {
             scheduleClick(card, btn);
           }
         }, RETRY_COOLDOWN_MS);
@@ -169,74 +147,43 @@
 
     for (const card of cards) {
       const btn = findAlwaysAllowButton(card);
-      if (btn && isClickable(btn)) {
+      if (btn && ui.isClickable(btn)) {
         scheduleClick(card, btn);
       }
     }
   }
 
-  function scheduleScan() {
-    if (!config.enabled || scanTimer) return;
-    // 使用 setTimeout 而非 rAF，确保标签页在后台时也能正常自动授权
-    scanTimer = setTimeout(() => {
-      scanTimer = 0;
-      scanAndApprove();
-    }, SCAN_DEBOUNCE_MS);
-  }
-
   function start() {
-    chrome.storage.local.get({ autoApprove: DEFAULT_AUTO_APPROVE_CONFIG }, (stored) => {
+    pageWatcher = ui.watchPage(scanAndApprove, {
+      mode: 'timeout',
+      delay: SCAN_DEBOUNCE_MS,
+      requireAddedNodes: true,
+      attributeFilter: ['disabled', 'aria-disabled'],
+      onRoute: true,
+      onVisibility: true,
+      isEnabled: () => configLoaded && config.enabled,
+    });
+
+    chrome.storage.local.get(['autoApprove'], (stored) => {
       config = { ...DEFAULT_AUTO_APPROVE_CONFIG, ...(stored.autoApprove || {}) };
+      configLoaded = true;
       log('已加载配置:', config);
       if (config.enabled) {
-        scheduleScan();
+        pageWatcher.trigger('init');
       }
     });
 
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== 'local' || !changes.autoApprove) return;
       config = { ...DEFAULT_AUTO_APPROVE_CONFIG, ...(changes.autoApprove.newValue || {}) };
+      configLoaded = true;
       log('配置已更新:', config);
       if (config.enabled) {
-        scheduleScan();
+        pageWatcher.trigger('config');
       } else {
         cancelAllPending();
       }
     });
-
-    window.addEventListener('gwk:route-change', scheduleScan);
-    window.addEventListener('popstate', scheduleScan);
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && config.enabled) {
-        scheduleScan();
-      }
-    });
-
-    const observer = new MutationObserver((mutations) => {
-      if (!config.enabled) return;
-      const toast = document.getElementById('gwk-toast');
-      const mcpRoot = document.getElementById('gwk-mcp-root');
-
-      const relevant = mutations.some((m) => {
-        const t = m.target;
-        if (!t) return false;
-        if (toast && (t === toast || toast.contains(t))) return false;
-        if (mcpRoot && (t === mcpRoot || mcpRoot.contains(t))) return false;
-        if (m.type === 'attributes') return true;
-        return m.addedNodes && m.addedNodes.length > 0;
-      });
-
-      if (relevant) scheduleScan();
-    });
-
-    if (document.body) {
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['disabled', 'aria-disabled'],
-      });
-    }
   }
 
   start();

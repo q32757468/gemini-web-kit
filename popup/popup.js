@@ -1,20 +1,10 @@
 'use strict';
 
-const DEFAULT_MCP_CONFIG = {
-  enabled: true,
-  apiUrl: 'http://127.0.0.1:16002/api/targets',
-  position: 'suffix',
-  separator: '\n\n',
-  promptTemplate:
-    '【@Mcp Route Proxy 当前mcp id 为 "{{id}}"，后续需要使用mcp工具时使用这个id】',
-  debug: false,
-};
-
-const DEFAULT_AUTO_APPROVE_CONFIG = {
-  enabled: true,
-  showToast: true,
-  debug: false,
-};
+const {
+  mcp: DEFAULT_MCP_CONFIG,
+  autoApprove: DEFAULT_AUTO_APPROVE_CONFIG,
+  autoContinue: DEFAULT_AUTO_CONTINUE_CONFIG,
+} = globalThis.__gwkDefaults;
 
 const elEnabled = document.getElementById('mcpEnabled');
 const elApiUrl = document.getElementById('apiUrl');
@@ -23,6 +13,11 @@ const elTemplate = document.getElementById('promptTemplate');
 const elDebug = document.getElementById('debug');
 const elAutoApproveEnabled = document.getElementById('autoApproveEnabled');
 const elAutoApproveShowToast = document.getElementById('autoApproveShowToast');
+const elAutoContinueEnabled = document.getElementById('autoContinueEnabled');
+const elAutoContinuePosition = document.getElementById('autoContinuePosition');
+const elAutoContinueText = document.getElementById('autoContinueText');
+const elAutoContinuePrompt = document.getElementById('autoContinuePrompt');
+const elAutoContinueShowToast = document.getElementById('autoContinueShowToast');
 const elTargetsList = document.getElementById('targetsList');
 const elRefreshBtn = document.getElementById('refreshBtn');
 const elSaveBtn = document.getElementById('saveBtn');
@@ -93,34 +88,71 @@ function refreshTargets(apiUrl) {
   );
 }
 
-function loadSettings() {
-  chrome.storage.local.get(
-    { mcp: DEFAULT_MCP_CONFIG, autoApprove: DEFAULT_AUTO_APPROVE_CONFIG },
-    (stored) => {
-      const cfg = { ...DEFAULT_MCP_CONFIG, ...(stored.mcp || {}) };
-      const autoCfg = { ...DEFAULT_AUTO_APPROVE_CONFIG, ...(stored.autoApprove || {}) };
+const STORAGE_KEYS = ['mcp', 'autoApprove', 'autoContinue'];
+let settingsLoaded = false;
+let lastLoadedApiUrl = DEFAULT_MCP_CONFIG.apiUrl;
 
-      elEnabled.checked = Boolean(cfg.enabled);
-      elApiUrl.value = cfg.apiUrl || DEFAULT_MCP_CONFIG.apiUrl;
-      elPosition.value = cfg.position === 'prefix' ? 'prefix' : 'suffix';
-      elTemplate.value = cfg.promptTemplate || DEFAULT_MCP_CONFIG.promptTemplate;
-      elDebug.checked = Boolean(cfg.debug);
-
-      elAutoApproveEnabled.checked = Boolean(autoCfg.enabled);
-      elAutoApproveShowToast.checked = Boolean(autoCfg.showToast);
-
-      refreshTargets(elApiUrl.value);
-    }
-  );
+function getNonEmptyString(val, fallback) {
+  return typeof val === 'string' && val.trim() ? val.trim() : fallback;
 }
 
-function saveSettings() {
+function pickOverrides(next, defaults) {
+  const overrides = {};
+  for (const [key, value] of Object.entries(next)) {
+    if (value !== defaults[key]) {
+      overrides[key] = value;
+    }
+  }
+  return overrides;
+}
+
+function loadSettings() {
+  chrome.storage.local.get(STORAGE_KEYS, (stored) => {
+    if (chrome.runtime.lastError) {
+      setStatus('读取设置失败', 3000);
+      return;
+    }
+
+    const cfg = { ...DEFAULT_MCP_CONFIG, ...(stored.mcp || {}) };
+    const autoCfg = { ...DEFAULT_AUTO_APPROVE_CONFIG, ...(stored.autoApprove || {}) };
+    const continueCfg = { ...DEFAULT_AUTO_CONTINUE_CONFIG, ...(stored.autoContinue || {}) };
+
+    elEnabled.checked = Boolean(cfg.enabled);
+    elApiUrl.value = getNonEmptyString(cfg.apiUrl, DEFAULT_MCP_CONFIG.apiUrl);
+    elPosition.value = cfg.position === 'prefix' ? 'prefix' : 'suffix';
+    elTemplate.value = getNonEmptyString(cfg.promptTemplate, DEFAULT_MCP_CONFIG.promptTemplate);
+    elDebug.checked = Boolean(cfg.debug);
+
+    elAutoApproveEnabled.checked = Boolean(autoCfg.enabled);
+    elAutoApproveShowToast.checked = Boolean(autoCfg.showToast);
+
+    elAutoContinueEnabled.checked = Boolean(continueCfg.enabled);
+    elAutoContinuePosition.value = continueCfg.position === 'prefix' ? 'prefix' : 'suffix';
+    elAutoContinueText.value = getNonEmptyString(
+      continueCfg.continueText,
+      DEFAULT_AUTO_CONTINUE_CONFIG.continueText
+    );
+    elAutoContinuePrompt.value = getNonEmptyString(
+      continueCfg.promptText,
+      DEFAULT_AUTO_CONTINUE_CONFIG.promptText
+    );
+    elAutoContinueShowToast.checked = Boolean(continueCfg.showToast);
+
+    settingsLoaded = true;
+    lastLoadedApiUrl = elApiUrl.value;
+    refreshTargets(elApiUrl.value);
+  });
+}
+
+function saveSettings({ refreshTargetsIfNeeded = false } = {}) {
+  if (!settingsLoaded) return;
+
   const nextMcp = {
     enabled: elEnabled.checked,
-    apiUrl: elApiUrl.value.trim() || DEFAULT_MCP_CONFIG.apiUrl,
+    apiUrl: getNonEmptyString(elApiUrl.value, DEFAULT_MCP_CONFIG.apiUrl),
     position: elPosition.value === 'prefix' ? 'prefix' : 'suffix',
     separator: DEFAULT_MCP_CONFIG.separator,
-    promptTemplate: elTemplate.value.trim() || DEFAULT_MCP_CONFIG.promptTemplate,
+    promptTemplate: getNonEmptyString(elTemplate.value, DEFAULT_MCP_CONFIG.promptTemplate),
     debug: elDebug.checked,
   };
   const nextAutoApprove = {
@@ -128,10 +160,73 @@ function saveSettings() {
     showToast: elAutoApproveShowToast.checked,
     debug: elDebug.checked,
   };
-  chrome.storage.local.set({ mcp: nextMcp, autoApprove: nextAutoApprove }, () => {
+  const nextAutoContinue = {
+    enabled: elAutoContinueEnabled.checked,
+    position: elAutoContinuePosition.value === 'prefix' ? 'prefix' : 'suffix',
+    separator: DEFAULT_AUTO_CONTINUE_CONFIG.separator,
+    promptText: getNonEmptyString(
+      elAutoContinuePrompt.value,
+      DEFAULT_AUTO_CONTINUE_CONFIG.promptText
+    ),
+    continueText: getNonEmptyString(
+      elAutoContinueText.value,
+      DEFAULT_AUTO_CONTINUE_CONFIG.continueText
+    ),
+    showToast: elAutoContinueShowToast.checked,
+    debug: elDebug.checked,
+  };
+
+  // 只持久化与默认值不同的用户覆写项，保证未修改字段能随 core/defaults.js 自动更新
+  const entries = [
+    ['mcp', pickOverrides(nextMcp, DEFAULT_MCP_CONFIG)],
+    ['autoApprove', pickOverrides(nextAutoApprove, DEFAULT_AUTO_APPROVE_CONFIG)],
+    ['autoContinue', pickOverrides(nextAutoContinue, DEFAULT_AUTO_CONTINUE_CONFIG)],
+  ];
+
+  const toSet = {};
+  const toRemove = [];
+  for (const [key, overrides] of entries) {
+    if (Object.keys(overrides).length > 0) {
+      toSet[key] = overrides;
+    } else {
+      toRemove.push(key);
+    }
+  }
+
+  const done = () => {
+    if (chrome.runtime.lastError) {
+      setStatus('保存失败', 3000);
+      return;
+    }
+    elApiUrl.value = nextMcp.apiUrl;
+    elTemplate.value = nextMcp.promptTemplate;
+    elAutoContinueText.value = nextAutoContinue.continueText;
+    elAutoContinuePrompt.value = nextAutoContinue.promptText;
     setStatus('已保存');
-    refreshTargets(nextMcp.apiUrl);
-  });
+
+    if (refreshTargetsIfNeeded || nextMcp.apiUrl !== lastLoadedApiUrl) {
+      lastLoadedApiUrl = nextMcp.apiUrl;
+      refreshTargets(nextMcp.apiUrl);
+    }
+  };
+
+  const applyRemove = () => {
+    if (chrome.runtime.lastError) {
+      setStatus('保存失败', 3000);
+      return;
+    }
+    if (toRemove.length > 0) {
+      chrome.storage.local.remove(toRemove, done);
+    } else {
+      done();
+    }
+  };
+
+  if (Object.keys(toSet).length > 0) {
+    chrome.storage.local.set(toSet, applyRemove);
+  } else {
+    applyRemove();
+  }
 }
 
 function initCollapsibleCards() {
@@ -157,19 +252,30 @@ function initCollapsibleCards() {
   }
 }
 
-elEnabled.addEventListener('change', saveSettings);
-elAutoApproveEnabled.addEventListener('change', saveSettings);
-elAutoApproveShowToast.addEventListener('change', saveSettings);
-elSaveBtn.addEventListener('click', saveSettings);
+elEnabled.addEventListener('change', () => saveSettings({ refreshTargetsIfNeeded: false }));
+elAutoApproveEnabled.addEventListener('change', () =>
+  saveSettings({ refreshTargetsIfNeeded: false })
+);
+elAutoApproveShowToast.addEventListener('change', () =>
+  saveSettings({ refreshTargetsIfNeeded: false })
+);
+elAutoContinueEnabled.addEventListener('change', () =>
+  saveSettings({ refreshTargetsIfNeeded: false })
+);
+elAutoContinueShowToast.addEventListener('change', () =>
+  saveSettings({ refreshTargetsIfNeeded: false })
+);
+elSaveBtn.addEventListener('click', () => saveSettings({ refreshTargetsIfNeeded: true }));
 elRefreshBtn.addEventListener('click', () => refreshTargets());
 elResetBtn.addEventListener('click', () => {
-  chrome.storage.local.set(
-    { mcp: DEFAULT_MCP_CONFIG, autoApprove: DEFAULT_AUTO_APPROVE_CONFIG },
-    () => {
-      loadSettings();
-      setStatus('已恢复默认');
+  chrome.storage.local.remove(STORAGE_KEYS, () => {
+    if (chrome.runtime.lastError) {
+      setStatus('恢复默认失败', 3000);
+      return;
     }
-  );
+    loadSettings();
+    setStatus('已恢复默认');
+  });
 });
 
 initCollapsibleCards();

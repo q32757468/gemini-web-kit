@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Gemini Web Kit",
   "version": "1.0.0",
-  "description": "Gemini 网页端模块化增强工具箱（含 MCP Route Proxy 实例选择、工具自动授权等）。",
+  "description": "Gemini 网页端模块化增强工具箱（含 MCP Route Proxy 实例选择、工具自动授权、工具上限自动继续等）。",
   "permissions": [
     "storage"
   ],
@@ -24,8 +24,10 @@
         "https://gemini.google.com/*"
       ],
       "js": [
+        "core/defaults.js",
         "core/hook-pipeline.js",
-        "features/mcp/hook-main.js"
+        "features/mcp/hook-main.js",
+        "features/auto-continue/hook-main.js"
       ],
       "run_at": "document_start",
       "world": "MAIN",
@@ -40,9 +42,11 @@
         "features/mcp/ui.css"
       ],
       "js": [
+        "core/defaults.js",
         "core/ui-utils.js",
         "features/mcp/ui.js",
-        "features/auto-approve/content.js"
+        "features/auto-approve/content.js",
+        "features/auto-continue/content.js"
       ],
       "run_at": "document_idle",
       "all_frames": false
