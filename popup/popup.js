@@ -3,7 +3,7 @@
 const DEFAULT_MCP_CONFIG = {
   enabled: true,
   apiUrl: 'http://127.0.0.1:16002/api/targets',
-  position: 'prefix',
+  position: 'suffix',
   separator: '\n\n',
   promptTemplate:
     '【@Mcp Route Proxy 当前mcp id 为 "{{id}}"，后续需要使用mcp工具时使用这个id】',
@@ -102,7 +102,7 @@ function loadSettings() {
 
       elEnabled.checked = Boolean(cfg.enabled);
       elApiUrl.value = cfg.apiUrl || DEFAULT_MCP_CONFIG.apiUrl;
-      elPosition.value = cfg.position === 'suffix' ? 'suffix' : 'prefix';
+      elPosition.value = cfg.position === 'prefix' ? 'prefix' : 'suffix';
       elTemplate.value = cfg.promptTemplate || DEFAULT_MCP_CONFIG.promptTemplate;
       elDebug.checked = Boolean(cfg.debug);
 
@@ -118,7 +118,7 @@ function saveSettings() {
   const nextMcp = {
     enabled: elEnabled.checked,
     apiUrl: elApiUrl.value.trim() || DEFAULT_MCP_CONFIG.apiUrl,
-    position: elPosition.value === 'suffix' ? 'suffix' : 'prefix',
+    position: elPosition.value === 'prefix' ? 'prefix' : 'suffix',
     separator: DEFAULT_MCP_CONFIG.separator,
     promptTemplate: elTemplate.value.trim() || DEFAULT_MCP_CONFIG.promptTemplate,
     debug: elDebug.checked,
@@ -132,6 +132,29 @@ function saveSettings() {
     setStatus('已保存');
     refreshTargets(nextMcp.apiUrl);
   });
+}
+
+function initCollapsibleCards() {
+  const toggles = document.querySelectorAll('.card-toggle[aria-controls]');
+  for (const toggle of toggles) {
+    const card = toggle.closest('.card');
+    const bodyId = toggle.getAttribute('aria-controls');
+    const body = bodyId ? document.getElementById(bodyId) : null;
+    if (!card || !body) continue;
+
+    const setExpanded = (expanded) => {
+      card.setAttribute('data-expanded', expanded ? 'true' : 'false');
+      toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      body.hidden = !expanded;
+    };
+
+    setExpanded(false);
+
+    toggle.addEventListener('click', () => {
+      const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+      setExpanded(!isExpanded);
+    });
+  }
 }
 
 elEnabled.addEventListener('change', saveSettings);
@@ -149,4 +172,5 @@ elResetBtn.addEventListener('click', () => {
   );
 });
 
+initCollapsibleCards();
 loadSettings();

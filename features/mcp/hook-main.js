@@ -10,7 +10,7 @@
 
   let state = {
     enabled: true,
-    position: 'prefix',
+    position: 'suffix',
     separator: '\n\n',
     promptTemplate: DEFAULT_TEMPLATE,
     debug: false,
@@ -40,12 +40,12 @@
   function applyPrompt(text, extra) {
     if (!extra || typeof text !== 'string' || !text.trim()) return text;
     const sep = state.separator ?? '\n\n';
-    if (state.position === 'suffix') {
-      if (text.endsWith(sep + extra)) return text;
-      return text + sep + extra;
+    if (state.position === 'prefix') {
+      if (text.startsWith(extra + sep)) return text;
+      return extra + sep + text;
     }
-    if (text.startsWith(extra + sep)) return text;
-    return extra + sep + text;
+    if (text.endsWith(sep + extra)) return text;
+    return text + sep + extra;
   }
 
   function patchQueryTextRecursive(node, extra, depth = 0) {

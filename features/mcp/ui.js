@@ -7,7 +7,7 @@
   const DEFAULT_MCP_CONFIG = {
     enabled: true,
     apiUrl: 'http://127.0.0.1:16002/api/targets',
-    position: 'prefix',
+    position: 'suffix',
     separator: '\n\n',
     promptTemplate:
       '【@Mcp Route Proxy 当前mcp id 为 "{{id}}"，后续需要使用mcp工具时使用这个id】',

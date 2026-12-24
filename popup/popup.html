@@ -15,66 +15,112 @@
       </div>
     </header>
 
-    <section class="card">
+    <section class="card" data-expanded="false">
       <div class="section-header">
-        <div>
-          <div class="card-title">MCP Route Proxy 实例选择</div>
-          <div class="card-desc">新建对话首条消息自动注入所选 MCP ID</div>
-        </div>
+        <button
+          type="button"
+          class="card-toggle"
+          aria-expanded="false"
+          aria-controls="mcpCardBody"
+        >
+          <svg
+            class="card-chevron"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 18l6-6-6-6" />
+          </svg>
+          <div class="card-heading">
+            <div class="card-title">MCP Route Proxy 实例选择</div>
+            <div class="card-desc">新建对话首条消息自动注入所选 MCP ID</div>
+          </div>
+        </button>
         <label class="switch" title="启用/禁用 MCP 功能">
           <input type="checkbox" id="mcpEnabled" />
           <span class="slider"></span>
         </label>
       </div>
 
-      <div class="targets-bar">
-        <div id="targetsList" class="targets-list">正在检测…</div>
-        <button type="button" id="refreshBtn" class="ghost-btn">刷新</button>
-      </div>
-
-      <div class="form-grid">
-        <div class="field">
-          <label for="apiUrl">Targets 接口地址</label>
-          <input type="text" id="apiUrl" placeholder="http://127.0.0.1:16002/api/targets" />
+      <div class="card-body" id="mcpCardBody" hidden>
+        <div class="targets-bar">
+          <div id="targetsList" class="targets-list">正在检测…</div>
+          <button type="button" id="refreshBtn" class="ghost-btn">刷新</button>
         </div>
 
-        <div class="field">
-          <label for="position">注入位置</label>
-          <select id="position">
-            <option value="prefix">消息开头（推荐）</option>
-            <option value="suffix">消息末尾</option>
-          </select>
-        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="apiUrl">Targets 接口地址</label>
+            <input type="text" id="apiUrl" placeholder="http://127.0.0.1:16002/api/targets" />
+          </div>
 
-        <div class="field">
-          <label for="promptTemplate">提示词模板（使用 <code>{{id}}</code> 代表选中实例）</label>
-          <textarea id="promptTemplate" rows="3"></textarea>
-        </div>
+          <div class="field">
+            <label for="position">注入位置</label>
+            <select id="position">
+              <option value="suffix">消息末尾</option>
+              <option value="prefix">消息开头</option>
+            </select>
+          </div>
 
-        <label class="checkbox-row">
-          <input type="checkbox" id="debug" />
-          <span>在页面控制台输出调试日志</span>
-        </label>
+          <div class="field">
+            <label for="promptTemplate">提示词模板（使用 <code>{{id}}</code> 代表选中实例）</label>
+            <textarea id="promptTemplate" rows="3"></textarea>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="debug" />
+            <span>在页面控制台输出调试日志</span>
+          </label>
+        </div>
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" data-expanded="false">
       <div class="section-header">
-        <div>
-          <div class="card-title">工具自动授权</div>
-          <div class="card-desc">出现工具授权确认时自动点击“始终允许”</div>
-        </div>
+        <button
+          type="button"
+          class="card-toggle"
+          aria-expanded="false"
+          aria-controls="autoApproveCardBody"
+        >
+          <svg
+            class="card-chevron"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 18l6-6-6-6" />
+          </svg>
+          <div class="card-heading">
+            <div class="card-title">工具自动授权</div>
+            <div class="card-desc">出现工具授权确认时自动点击“始终允许”</div>
+          </div>
+        </button>
         <label class="switch" title="启用/禁用工具自动授权">
           <input type="checkbox" id="autoApproveEnabled" />
           <span class="slider"></span>
         </label>
       </div>
 
-      <div class="form-grid">
-        <label class="checkbox-row">
-          <input type="checkbox" id="autoApproveShowToast" />
-          <span>自动授权后在页面显示提示</span>
-        </label>
+      <div class="card-body" id="autoApproveCardBody" hidden>
+        <div class="form-grid">
+          <label class="checkbox-row">
+            <input type="checkbox" id="autoApproveShowToast" />
+            <span>自动授权后在页面显示提示</span>
+          </label>
+        </div>
       </div>
     </section>
 

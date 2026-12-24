@@ -93,7 +93,59 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.card-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 2px;
+  margin: -4px 0 -4px -4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.card-toggle:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.card-toggle:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+.card-chevron {
+  flex-shrink: 0;
+  color: #5f6368;
+  transition: transform 0.18s ease, color 0.15s ease;
+}
+
+.card[data-expanded="true"] .card-chevron {
+  transform: rotate(90deg);
+  color: #1f1f1f;
+}
+
+.card-heading {
+  min-width: 0;
+}
+
+.card-body {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+}
+
+.card-body[hidden] {
+  display: none;
 }
 
 .card-title {
