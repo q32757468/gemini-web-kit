@@ -25,12 +25,15 @@
 
   const SCAN_DEBOUNCE_MS = 80;
   const CLICK_SETTLE_MS = 120;
+  const PENDING_POLL_MS = 250;
+  const PENDING_POLL_MAX_MS = 60000;
   const RETRY_COOLDOWN_MS = 1500;
   const MAX_ATTEMPTS = 3;
 
   let config = { ...DEFAULT_AUTO_APPROVE_CONFIG };
   let configLoaded = false;
   let pageWatcher = null;
+  let pendingPollTimer = 0;
 
   // 记录每个按钮元素的点击状态，避免重复点击或死循环
   const buttonState = new WeakMap();
@@ -79,7 +82,33 @@
     return '';
   }
 
+  function getButtonState(btn) {
+    let state = buttonState.get(btn);
+    if (!state) {
+      state = { attempts: 0, lastClickAt: 0, pending: false, waitStartedAt: 0 };
+      buttonState.set(btn, state);
+    }
+    return state;
+  }
+
+  function clearPendingPoll() {
+    if (pendingPollTimer) {
+      clearTimeout(pendingPollTimer);
+      pendingPollTimer = 0;
+    }
+  }
+
+  function ensurePendingPoll() {
+    if (pendingPollTimer || !config.enabled) return;
+    pendingPollTimer = setTimeout(() => {
+      pendingPollTimer = 0;
+      if (!config.enabled) return;
+      scanAndApprove();
+    }, PENDING_POLL_MS);
+  }
+
   function cancelAllPending() {
+    clearPendingPoll();
     if (pageWatcher) {
       pageWatcher.cancel();
     }
@@ -90,11 +119,7 @@
   }
 
   function scheduleClick(card, btn) {
-    let state = buttonState.get(btn);
-    if (!state) {
-      state = { attempts: 0, lastClickAt: 0, pending: false };
-      buttonState.set(btn, state);
-    }
+    const state = getButtonState(btn);
 
     if (state.pending || state.attempts >= MAX_ATTEMPTS) return;
 
@@ -110,7 +135,19 @@
       state.pending = false;
 
       if (!config.enabled) return;
-      if (!card.isConnected || !ui.isClickable(btn) || !isAlwaysAllowButton(btn)) return;
+      if (!card.isConnected || !isAlwaysAllowButton(btn)) return;
+      if (!ui.isClickable(btn)) {
+        if (state.attempts === 0) {
+          if (!state.waitStartedAt) {
+            state.waitStartedAt = Date.now();
+          }
+          if (Date.now() - state.waitStartedAt < PENDING_POLL_MAX_MS) {
+            log('“始终允许”在点击前暂不可用，继续等待', { btn });
+            ensurePendingPoll();
+          }
+        }
+        return;
+      }
 
       const toolName = extractToolName(card);
       state.attempts += 1;
@@ -143,13 +180,39 @@
     if (!config.enabled) return;
 
     const cards = document.querySelectorAll(CARD_SELECTOR);
-    if (!cards.length) return;
+    if (!cards.length) {
+      clearPendingPoll();
+      return;
+    }
+
+    const now = Date.now();
+    let shouldPoll = false;
 
     for (const card of cards) {
       const btn = findAlwaysAllowButton(card);
-      if (btn && ui.isClickable(btn)) {
+      if (!btn) continue;
+
+      if (ui.isClickable(btn)) {
         scheduleClick(card, btn);
+        continue;
       }
+
+      const state = getButtonState(btn);
+      if (state.pending || state.attempts > 0) continue;
+
+      if (!state.waitStartedAt) {
+        state.waitStartedAt = now;
+        log('检测到“始终允许”暂不可点击，开始等待可用', { btn });
+      }
+      if (now - state.waitStartedAt < PENDING_POLL_MAX_MS) {
+        shouldPoll = true;
+      }
+    }
+
+    if (shouldPoll) {
+      ensurePendingPoll();
+    } else {
+      clearPendingPoll();
     }
   }
 
@@ -157,8 +220,8 @@
     pageWatcher = ui.watchPage(scanAndApprove, {
       mode: 'timeout',
       delay: SCAN_DEBOUNCE_MS,
-      requireAddedNodes: true,
-      attributeFilter: ['disabled', 'aria-disabled'],
+      requireAddedNodes: false,
+      attributeFilter: ['disabled', 'aria-disabled', 'class', 'style', 'inert'],
       onRoute: true,
       onVisibility: true,
       isEnabled: () => configLoaded && config.enabled,

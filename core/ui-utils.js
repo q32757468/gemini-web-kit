@@ -4,7 +4,14 @@
   if (window.__gwkUi) return;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const WATCHED_ATTRIBUTES = ['style', 'class', 'aria-expanded', 'disabled', 'aria-disabled'];
+  const WATCHED_ATTRIBUTES = [
+    'style',
+    'class',
+    'aria-expanded',
+    'disabled',
+    'aria-disabled',
+    'inert',
+  ];
   const REASON_PRIORITY = {
     route: 5,
     popstate: 5,
@@ -31,6 +38,8 @@
     if (!el || !el.isConnected) return false;
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
     try {
+      if (el.matches && el.matches(':disabled')) return false;
+      if (el.closest && el.closest('[inert]')) return false;
       const style = getComputedStyle(el);
       if (
         style.display === 'none' ||
